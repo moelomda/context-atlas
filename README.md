@@ -6,7 +6,7 @@ Local-first · Read-only MCP · [MIT](LICENSE) · Experimental alpha, source che
 
 ## Try a handoff
 
-With Git, npm and Node.js `>=24.12.0 <25`, run this in a fresh directory:
+With Git 2.28+, npm and Node.js `>=24.12.0 <25`, run this in a fresh directory:
 
 ```sh
 git clone https://github.com/moelomda/context-atlas.git

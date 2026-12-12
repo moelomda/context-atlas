@@ -19,6 +19,7 @@ test("the source demo works offline without a build and leaves the caller's repo
   writeFileSync(marker, "Unrelated file");
   const env = {
     ...process.env,
+    NODE_DISABLE_COMPILE_CACHE: "1",
     TMPDIR: temp,
     TEMP: temp,
     TMP: temp,
@@ -38,7 +39,7 @@ test("the source demo works offline without a build and leaves the caller's repo
   assert.match(output, /src\/billing\.mjs/);
   assert.match(output, /tests\/billing\.test\.mjs/);
   for (const line of output.split(/\r?\n/)) {
-    if (/^(Synthetic test only|[123]\. |   )/.test(line)) t.diagnostic(line);
+    if (/^(Synthetic test only|[123]\. | {3})/.test(line)) t.diagnostic(line);
   }
   assert.deepEqual(readdirSync(temp), ["keep.txt"]);
   assert.equal(existsSync(path.join(root, ".context-atlas")), false);

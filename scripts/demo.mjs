@@ -73,7 +73,9 @@ test("A new commit can make a reviewed handoff stale", (t) => {
   assert.equal(getOverview(root).assertions.overview.settled, false);
   approveProposal(root, proposal.id, "Simulated review of the synthetic two-retry commit.", "human:demo-fixture");
   const reviewed = getOverview(root);
+  assert.equal(reviewed.summary, proposal.summary);
   assert.equal(reviewed.summaryAuthority, "human-reviewed");
+  assert.equal(reviewed.assertions.overview.settled, true);
   assert.equal(reviewed.assertions.overview.status, "current");
   console.log(`1. ${first.slice(0, 12)}  ${reviewed.assertions.overview.status.toUpperCase()}  ${git("log", "-1", "--format=%s")}`);
 
