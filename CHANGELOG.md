@@ -14,6 +14,11 @@ below remains an **unreleased release candidate**; its dated heading is the
 candidate identity used by release validation, not evidence that a GitHub
 Release or package has been published.
 
+### First run
+
+- Added `npm run demo` for source checkouts. A disposable billing test shows a reviewed overview going stale across commits, with task-pack file pointers after sync.
+- Added a voluntary five-person first-run protocol. No usage data is collected by the demo.
+
 ### Integration qualification
 
 - Consolidated the existing feature and dependency branch histories while retaining the supported Node 24 declaration line.

@@ -1,5 +1,31 @@
 # Context Atlas
 
+**Pick up a coding task after the repository changes.** Context Atlas shows developers and coding agents when a reviewed project summary needs another look and points to code and tests worth reading.
+
+Local-first · Read-only MCP · [MIT](LICENSE) · Experimental alpha, source checkout only
+
+## Try a handoff
+
+With Git, npm and Node.js `>=24.12.0 <25`, run this in a fresh directory:
+
+```sh
+git clone https://github.com/moelomda/context-atlas.git
+cd context-atlas
+npm run demo
+```
+
+The demo runs a synthetic regression test using Node's experimental TypeScript support. No dependency install, build, account or model key is needed. It creates its own temporary Git repository, simulates a review **only inside that test**, and cleans up afterwards. It does not index your checkout.
+
+1. The first commit allows two billing retries. The reviewed overview is `CURRENT`.
+2. A second commit allows three. Atlas reports `STALE` because Git HEAD changed.
+3. After sync the index is up to date, but the old review is still `STALE`. The task pack points to `src/billing.mjs` and `tests/billing.test.mjs`.
+
+A changed commit prompts a review even if the change is unrelated. File matches are navigation hints. Check the code and tests before relying on them.
+
+[Walk through the CLI](docs/QUICK_START.md) · [Test the first run](docs/FIRST_RUN_PILOT.md) · [Help build the alpha](https://github.com/moelomda/context-atlas/issues/8) · [CI](https://github.com/moelomda/context-atlas/actions/workflows/ci.yml) · [CodeQL](https://github.com/moelomda/context-atlas/actions/workflows/codeql.yml)
+
+## What Atlas keeps
+
 Context Atlas is a local-first, evidence-backed memory layer for software projects. It turns Git history, repository structure, manifests, project documents, and human-reviewed explanations into:
 
 - a newcomer-friendly project overview;
