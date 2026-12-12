@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -35,7 +35,11 @@ test("A new commit can make a reviewed handoff stale", (t) => {
   const run = (binary, ...args) => execFileSync(binary, args, { cwd: root, encoding: "utf8", windowsHide: true }).trim();
   const git = (...args) => run("git", ...args);
   git("init", "--template=", "--initial-branch=main");
-  assert.equal(realpathSync(git("rev-parse", "--show-toplevel")), realpathSync(root));
+  // Git can expand Windows short names in TEMP. Compare directory identities across aliases.
+  const expected = statSync(root, { bigint: true });
+  const actual = statSync(git("rev-parse", "--show-toplevel"), { bigint: true });
+  assert.equal(actual.dev, expected.dev);
+  assert.equal(actual.ino, expected.ino);
   git("config", "--local", "user.name", "Atlas Demo");
   git("config", "--local", "user.email", "demo@example.invalid");
 
