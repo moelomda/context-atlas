@@ -106,5 +106,5 @@ test("A new commit can make a reviewed handoff stale", (t) => {
     );
     console.log(`   ${file}`);
   }
-  console.log(`   Pack excerpt, navigation only. ${pack.warnings.length} warnings, ${pack.selection.exclusions.length} exclusions.`);
+  console.log(`   Pack excerpt, navigation only. Warnings: ${pack.warnings.length}. Exclusions: ${pack.selection.exclusions.length}.`);
 });

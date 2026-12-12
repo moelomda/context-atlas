@@ -1,5 +1,9 @@
 # Context Atlas Quick Start
 
+**Want to see a stale handoff first?** From a source checkout with Git 2.28+, npm and Node.js `>=24.12.0 <25`, run `npm run demo`. This [synthetic test](../README.md#try-a-handoff) needs no install or build. It creates and removes its own temporary repository. You can stop there.
+
+## Manual CLI walkthrough
+
 This guide takes a clean source checkout to the first useful Context Atlas overview, context pack, and local dashboard. It uses a disposable Git repository so no personal or proprietary source is indexed.
 
 > **Alpha status:** Context Atlas has not published its first GitHub release yet. These instructions run the source checkout. Use Node.js 24.12.0 or a newer maintenance release within Node 24; see [`RUNTIME_SUPPORT.md`](RUNTIME_SUPPORT.md).
@@ -44,7 +48,7 @@ npm run check
 
 ## 3. Create a disposable project
 
-Keep the demo repository next to the Context Atlas checkout. It contains only synthetic text created by these commands.
+Before continuing, check that the sibling path `../context-atlas-demo` does **not** exist. If it already exists, stop and use a fresh workspace for this walkthrough. It contains only synthetic text created by these commands.
 
 ### macOS, Linux, Git Bash, or WSL
 
@@ -188,7 +192,7 @@ Expected result: synchronization records the new repository state and the next o
 
 ## 9. Clean up
 
-Stop any running dashboard before cleanup.
+Stop the dashboard. Only remove the directory you created in step 3 after checking it contains nothing else you want to keep. Skip this step if you only ran `npm run demo`.
 
 ### macOS, Linux, Git Bash, or WSL
 
