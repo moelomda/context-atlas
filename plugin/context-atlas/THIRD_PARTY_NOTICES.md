@@ -2,7 +2,7 @@
 
 This file is generated from the dependency inputs that are actually bundled into the self-contained Context Atlas Codex plugin runtime. Do not edit it by hand.
 
-## @modelcontextprotocol/sdk 1.30.0
+## @modelcontextprotocol/sdk 1.32.2
 
 Declared license: MIT. License text source: LICENSE.
 
@@ -102,7 +102,7 @@ Declared license: MIT. License text source: LICENSE.
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
-## fast-uri 3.1.8
+## fast-uri 3.1.9
 
 Declared license: BSD-3-Clause. License text source: LICENSE.
 
@@ -161,7 +161,7 @@ Declared license: MIT. License text source: LICENSE.
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
-## zod 4.5.4
+## zod 4.6.7
 
 Declared license: MIT. License text source: LICENSE.
 
