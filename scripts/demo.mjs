@@ -98,7 +98,10 @@ test("A new commit can make a reviewed handoff stale", (t) => {
   console.log(`   Task: ${pack.task}. Inspect these paths before reviewing a replacement:`);
   const pointers = pack.markdown.split("\n").filter((line) => line.includes("Matching file paths (inventory only"));
   for (const file of [implementation, check]) {
-    assert.ok(pointers.some((line) => line.includes(JSON.stringify(file))), `Missing pack pointer for ${file}`);
+    assert.ok(
+      pointers.some((line) => line.includes(JSON.stringify(file))),
+      `Missing pack pointer for ${file}`,
+    );
     console.log(`   ${file}`);
   }
   console.log(`   Pack excerpt, navigation only. ${pack.warnings.length} warnings, ${pack.selection.exclusions.length} exclusions.`);

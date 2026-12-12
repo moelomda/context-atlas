@@ -37,6 +37,9 @@ test("the source demo works offline without a build and leaves the caller's repo
   assert.match(output, /After sync: index at [0-9a-f]+, old review still STALE/);
   assert.match(output, /src\/billing\.mjs/);
   assert.match(output, /tests\/billing\.test\.mjs/);
+  for (const line of output.split(/\r?\n/)) {
+    if (/^(Synthetic test only|[123]\. |   )/.test(line)) t.diagnostic(line);
+  }
   assert.deepEqual(readdirSync(temp), ["keep.txt"]);
   assert.equal(existsSync(path.join(root, ".context-atlas")), false);
   assert.equal(existsSync(env.GIT_DIR), false);
