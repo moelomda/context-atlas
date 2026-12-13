@@ -1,7 +1,7 @@
 import type { readCoChanges } from "./navigation-git.js";
 import { taskRelevance } from "./task-relevance.js";
 
-const GROUP_LIMIT = 4;
+export const GROUP_LIMIT = 4;
 const SUPPORT = /(?:^|\/)(?:fixtures?|__fixtures__|mocks?|__mocks__|__snapshots__)\//i;
 const TEST_FOLDER = /^(?:__tests__|tests?|specs?)$/i;
 const GENERIC_FOLDER = /^(?:src|lib|main|packages|modules|app|__tests__|tests?|specs?)$/i;
@@ -31,6 +31,10 @@ function describe(path: string) {
 }
 
 type Entry = ReturnType<typeof describe>;
+
+export function navigationGroup(file: string) {
+  return describe(file).group;
+}
 
 function companionScore(start: Entry, other: Entry): number {
   if (!other.key || !start.key) return 0;

@@ -18,16 +18,29 @@ export function renderHealthSummary(health: HealthSummary): string {
   return [...lines, health.guidance].join("\n");
 }
 
-function limits({ omittedMatches, scanTruncated }: Handoff["navigation"]): string {
+function limits({ omittedMatches, scanTruncated, staged }: Handoff["navigation"]): string {
   const messages = [];
   if (scanTruncated) messages.push("The scan reached its file limit.");
-  if (omittedMatches) messages.push(`${omittedMatches} more ${omittedMatches === 1 ? "match" : "matches"} omitted.`);
+  if (staged?.omittedStaged)
+    messages.push(`${staged.omittedStaged} other staged ${staged.omittedStaged === 1 ? "path" : "paths"} omitted.`);
+  if (staged?.moreSuggestions) messages.push("Additional test suggestions omitted.");
+  if (!staged && omittedMatches) messages.push(`${omittedMatches} more ${omittedMatches === 1 ? "match" : "matches"} omitted.`);
   return messages.join(" ");
 }
 
 type Navigation = Handoff["navigation"];
 
 function basis(nav: Navigation) {
+  if (nav.staged) {
+    const { fileCount, testCount, history } = nav.staged;
+    const count = `${fileCount} staged ${fileCount === 1 ? "file" : "files"} · ${testCount} staged ${testCount === 1 ? "test" : "tests"}`;
+    const mode = history ? ` · ${history.commitsScanned} local ${history.commitsScanned === 1 ? "commit" : "commits"} checked` : "";
+    const note =
+      fileCount + testCount === 0
+        ? "No visible staged additions or edits. Check git diff --cached and the current exclusions."
+        : "Visible additions and edits only. Check the staged diff separately. No tests were run.";
+    return `${count}${mode}. ${note}`;
+  }
   if (!nav.focus) return scope;
   if (!nav.history) return "Matched by name. Add --history to look for paths that changed together. Check the code and tests.";
   const n = nav.history.commitsScanned;
@@ -52,6 +65,17 @@ function comparisonNote(report: Handoff | Peek): string {
 }
 
 function changeLabel(report: Handoff | Peek, path: string) {
+  const staged = report.navigation.staged;
+  if (staged) {
+    const test = staged.tests.find((item) => item.path === path);
+    if (!test)
+      return staged.tests.some((item) => item.related.some((match) => match.file === path)) ? "" : "No related test shown. Check manually.";
+    const reasons = test.related.map(({ file, sharedChanges }) => {
+      const match = sharedChanges ? `${sharedChanges} shared ${sharedChanges === 1 ? "commit" : "commits"}` : "name match";
+      return `${JSON.stringify(file)} (${match})`;
+    });
+    return [test.staged ? "Staged" : "Not staged", ...reasons].join(" · ");
+  }
   const comparison = report.health && report.comparison;
   const change = comparison?.status === "compared" ? comparison.changes.find((item) => item.path === path) : null;
   const count = report.navigation.history?.coChanges.find((entry) => entry.path === path)?.count;
@@ -63,6 +87,11 @@ function changeLabel(report: Handoff | Peek, path: string) {
 }
 
 function groups(nav: Navigation) {
+  if (nav.staged)
+    return [
+      { label: "Staged files", paths: nav.files },
+      { label: "Tests to inspect", paths: nav.tests },
+    ].filter((group) => group.paths.length);
   const files = { label: nav.focus === "file" ? "Starting file" : "Files to inspect", paths: nav.files };
   const tests = { label: nav.focus === "test" ? "Starting test" : "Possible tests", paths: nav.tests };
   return nav.focus === "test" ? [tests, files] : [files, tests];
@@ -80,7 +109,8 @@ export function renderHandoffText(report: Handoff | Peek): string {
     );
   }
   const revision = report.health ? ` | HEAD ${report.head?.slice(0, 12) ?? "unborn"}` : "";
-  if (!report.health || !report.comparison || task !== "Changes since review") {
+  if (navigation.staged) lines.push(basis(navigation));
+  else if (!report.health || !report.comparison || task !== "Changes since review") {
     lines.push(`${navigation.focus ? "Path" : "Task"} ${JSON.stringify(task)}${revision}`, basis(navigation));
   }
   for (const { label, paths } of groups(navigation)) {
@@ -88,7 +118,8 @@ export function renderHandoffText(report: Handoff | Peek): string {
       const changes = changeLabel(report, file);
       return JSON.stringify(file) + (changes ? ` (${changes})` : "");
     });
-    lines.push(`${label}  ${entries.join(", ") || "No matching paths"}`);
+    if (navigation.staged) lines.push(label, ...entries.map((entry) => `  ${entry}`));
+    else lines.push(`${label}  ${entries.join(", ") || "No matching paths"}`);
   }
   const note = limits(navigation);
   if (note) lines.push(note);
@@ -104,7 +135,7 @@ function escapeText(value: string): string {
 function pathList(title: string, paths: readonly string[], report: Handoff | Peek): string {
   const items = paths.map((file) => {
     const changes = changeLabel(report, file);
-    const detail = changes ? `<small>${changes}</small>` : "";
+    const detail = changes ? `<small>${escapeText(changes)}</small>` : "";
     return `<label><input type="checkbox" autocomplete="off"><span><code dir="auto">${escapeText(file)}</code>${detail}</span></label>`;
   });
   return `<fieldset><legend>${title}</legend>${items.join("") || "<p>No matching paths. Try a term from the file name.</p>"}</fieldset>`;
@@ -167,7 +198,7 @@ function comparisonPanel(report: Handoff | Peek): string {
 export function renderHandoffHtml(report: Handoff | Peek): string {
   const { task, health, generatedAt } = report;
   const css = readFileSync(new URL("./web/public/handoff.css", import.meta.url), "utf8");
-  const kind = health ? "Task handoff" : "Path preview";
+  const kind = report.navigation.staged ? "Staged changes" : health ? "Task handoff" : "Path preview";
   const status = health?.verdict ?? "preview";
   const revision = report.health ? `HEAD ${escapeText(report.head?.slice(0, 12) ?? "unborn")}` : "Git index";
   const contours = Array.from(

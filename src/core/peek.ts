@@ -1,9 +1,10 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { atlasDirectory, DEFAULT_EXCLUDED_PATHS, DEFAULT_MAX_FILES } from "./config.js";
+import { atlasDirectory, DEFAULT_EXCLUDED_PATHS } from "./config.js";
 import { isNavigationPath } from "./evidence-validation.js";
 import { selectHandoffPaths, validateHandoffTask } from "./handoff.js";
 import { localFile, navigationGit, readCoChanges } from "./navigation-git.js";
+import { readIndex, selectStagedPaths, type Selection } from "./staged.js";
 import { loadAtlasIgnore } from "./ignore.js";
 import { isExcludedPath, isSensitivePath } from "./security.js";
 import { nowIso } from "./util.js";
@@ -23,8 +24,9 @@ function previewPolicy(root: string) {
 }
 
 /** A bounded index inventory before init. No database or file bodies. History is opt-in. */
-export function peek(candidate: string, input: string, history = false) {
-  const task = validateHandoffTask(input);
+export function peek(candidate: string, input: string, { history = false, staged = false }: { history?: boolean; staged?: boolean } = {}) {
+  if (staged && input) throw new Error("--staged takes no task.");
+  const task = staged ? "Tests for staged changes" : validateHandoffTask(input);
   let directory: string;
   try {
     directory = realpathSync.native(candidate);
@@ -40,24 +42,16 @@ export function peek(candidate: string, input: string, history = false) {
     throw new Error("Could not resolve the Git working tree. Retry from its root.");
   }
   const policy = previewPolicy(root);
-  const inventory = navigationGit(root, ["ls-files", "--cached", "--stage", "-z", "--"]);
+  const inventory = readIndex(root);
   const excluded = [...DEFAULT_EXCLUDED_PATHS];
   const paths: string[] = [];
-  let count = 0;
-  let start = 0;
-  while (start < inventory.length && count < DEFAULT_MAX_FILES) {
-    const end = inventory.indexOf("\0", start);
-    if (end === -1) throw new Error("Incomplete Git inventory. Retry the preview.");
-    const entry = inventory.slice(start, end);
-    start = end + 1;
-    count += 1;
-    // Include regular stage-zero records only. Never follow submodules or symlinks.
-    if (!/^100(?:644|755) [0-9a-f]{40,64} 0\t/.test(entry)) continue;
-    const file = entry.slice(entry.indexOf("\t") + 1);
-    if (!isNavigationPath(file) || file.includes("\uFFFD") || isSensitivePath(file) || isExcludedPath(file, excluded)) continue;
-    if (!policy.matches(file) && localFile(root, file)) paths.push(file);
+  for (const file of inventory.paths) {
+    if (!isNavigationPath(file) || isSensitivePath(file) || isExcludedPath(file, excluded)) continue;
+    if (!policy.matches(file) && (staged || localFile(root, file))) paths.push(file);
   }
-  const selection = selectHandoffPaths(task, paths, history ? (file, visible) => readCoChanges(root, file, visible) : undefined);
+  const selection: Selection = staged
+    ? selectStagedPaths(root, inventory, paths, history)
+    : selectHandoffPaths(task, paths, history ? (file, visible) => readCoChanges(root, file, visible) : undefined);
   if (previewPolicy(root).hash !== policy.hash) throw new Error("The ignore policy changed. Retry the preview.");
   return {
     schemaVersion: 1,
@@ -65,7 +59,7 @@ export function peek(candidate: string, input: string, history = false) {
     generatedAt: nowIso(),
     task,
     health: null,
-    navigation: { available: true, ...selection, scanTruncated: start < inventory.length },
+    navigation: { available: true, ...selection, scanTruncated: inventory.truncated },
   } as const;
 }
 

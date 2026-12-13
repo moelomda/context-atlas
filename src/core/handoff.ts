@@ -3,6 +3,7 @@ import { withStableContractRead } from "./contracts.js";
 import { navigationFiles } from "./evidence-validation.js";
 import { getHealthReport } from "./health.js";
 import { compareReview, type ReviewComparison } from "./review-changes.js";
+import { readIndex, selectStagedPaths, type Selection } from "./staged.js";
 import { findSecrets } from "./security.js";
 import { readCoChanges } from "./navigation-git.js";
 import { selectHandoffPaths } from "./navigation.js";
@@ -48,8 +49,9 @@ export function validateHandoffTask(input: string): string {
   return task;
 }
 
-export function buildHandoff(root: string, input: string, options: { history?: boolean; sinceReview?: boolean } = {}) {
-  const task = options.sinceReview && !input ? "" : validateHandoffTask(input);
+export function buildHandoff(root: string, input: string, options: { history?: boolean; sinceReview?: boolean; staged?: boolean } = {}) {
+  if (options.staged && (input || options.sinceReview)) throw new Error("--staged takes no task or review comparison.");
+  const task = options.staged ? "Tests for staged changes" : options.sinceReview && !input ? "" : validateHandoffTask(input);
   return withStableContractRead(root, ({ database, repository }) => {
     const report = getHealthReport(root, database, repository);
     const health = summarizeHealth(report);
@@ -62,13 +64,16 @@ export function buildHandoff(root: string, input: string, options: { history?: b
         : { status: "withheld" };
     const available = ready && (!comparison || comparison.status === "compared");
     const paths = comparison?.status === "compared" ? comparison.changes.map((item) => item.path) : visible;
-    const selection = selectHandoffPaths(
-      task,
-      available ? paths : [],
-      available && options.history
-        ? (file, inventory) => readCoChanges(root, file, inventory, repository.head ?? "HEAD", loadConfig(root).config.maxCommits)
-        : undefined,
-    );
+    const index = available && options.staged ? readIndex(root) : null;
+    const selection: Selection = index
+      ? selectStagedPaths(root, index, visible, Boolean(options.history), repository.head ?? "HEAD", loadConfig(root).config.maxCommits)
+      : selectHandoffPaths(
+          task,
+          available ? paths : [],
+          available && options.history
+            ? (file, inventory) => readCoChanges(root, file, inventory, repository.head ?? "HEAD", loadConfig(root).config.maxCommits)
+            : undefined,
+        );
     if (comparison?.status === "compared") {
       const shown = new Set([...selection.files, ...selection.tests]);
       comparison.changes = comparison.changes.filter((change) => shown.has(change.path));
@@ -84,7 +89,7 @@ export function buildHandoff(root: string, input: string, options: { history?: b
       navigation: {
         available,
         ...selection,
-        scanTruncated: health.warning.includes("scan-completeness"),
+        scanTruncated: health.warning.includes("scan-completeness") || Boolean(index?.truncated),
       },
     } as const;
   });

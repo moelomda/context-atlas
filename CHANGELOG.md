@@ -16,6 +16,8 @@ Release or package has been published.
 
 ### Review and handoff
 
+- Added `peek --staged` and `handoff --staged` for a read-only test checklist before committing. Each suggestion names the related staged files. Optional `--history` uses a single bounded Git history scan.
+
 - Added `handoff --since-review [task]` to show visible changes since the last recorded human overview approval, including a separate label for local edits.
 - Blocked stale overview proposals at approval time and added a dashboard warning. Older proposals without a recorded snapshot require a refresh.
 - Fixed a health check that kept blocking handoffs after reviewers resolved a conflict by rejecting obsolete proposals.

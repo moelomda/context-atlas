@@ -44,12 +44,19 @@ const OBJECT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const HISTORY_LIMIT = 250;
 const MAX_BATCH_FILES = 20;
 
-/** Use exact, currently visible names. A moved or reused path can lose or inherit history. */
-export function readCoChanges(root: string, file: string, visible: ReadonlySet<string>, head = "HEAD", maxCommits = HISTORY_LIMIT) {
+/** A single bounded traversal serves every displayed starting path. */
+export function readSharedChanges(
+  root: string,
+  files: readonly string[],
+  visible: ReadonlySet<string>,
+  head = "HEAD",
+  maxCommits = HISTORY_LIMIT,
+) {
   const limit = Math.min(HISTORY_LIMIT, maxCommits);
-  const counts = new Map<string, number>();
+  const byFile = new Map(files.map((file) => [file, new Map<string, number>()]));
   try {
-    if (!visible.has(file) || (head !== "HEAD" && !OBJECT_ID.test(head)) || !Number.isSafeInteger(limit) || limit < 1) throw new Error();
+    if (files.some((file) => !visible.has(file)) || (head !== "HEAD" && !OBJECT_ID.test(head)) || !Number.isSafeInteger(limit) || limit < 1)
+      throw new Error();
     const log = navigationGit(root, ["rev-list", `--max-count=${limit}`, head, "--"]);
     const commits = log.trim().split("\n");
     if (commits.length > limit || commits.some((id) => !OBJECT_ID.test(id))) throw new Error();
@@ -81,15 +88,27 @@ export function readCoChanges(root: string, file: string, visible: ReadonlySet<s
         if (names.length <= MAX_BATCH_FILES) names.push(name);
         i += 2;
       }
-      if (names.length > MAX_BATCH_FILES || !names.includes(file)) continue;
-      for (const name of names) {
-        if (name !== file && visible.has(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+      if (names.length > MAX_BATCH_FILES) continue;
+      for (const [file, counts] of byFile) {
+        if (!names.includes(file)) continue;
+        for (const name of names) {
+          if (name !== file && visible.has(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+        }
       }
     }
     if (i !== parts.length - 1 || parts[i] !== "") throw new Error();
-    return { counts, commitsScanned: commits.length, limit };
+    return (file: string) => {
+      const counts = byFile.get(file);
+      if (!counts) throw new Error("Missing Git history query.");
+      return { counts, commitsScanned: commits.length, limit };
+    };
   } catch {
     // Git failures may include private paths or partial output.
     throw new Error("Cannot read bounded local Git history. Check for an available commit or retry without --history.");
   }
+}
+
+/** Use exact, currently visible names. A moved or reused path can lose or inherit history. */
+export function readCoChanges(root: string, file: string, visible: ReadonlySet<string>, head = "HEAD", maxCommits = HISTORY_LIMIT) {
+  return readSharedChanges(root, [file], visible, head, maxCommits)(file);
 }

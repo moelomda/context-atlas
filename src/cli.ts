@@ -62,12 +62,17 @@ async function main(): Promise<void> {
   if (parsed.command === "handoff" || parsed.command === "peek") {
     if (json && parsed.options.has("html")) throw new Error(`${parsed.command} --html cannot be combined with --json.`);
     const sinceReview = parsed.options.has("since-review");
-    if (!sinceReview || parsed.options.has("history")) requirePositionals(parsed, 1);
+    const staged = parsed.options.has("staged");
+    if (staged && sinceReview) throw new Error("--staged cannot be combined with --since-review.");
+    if (staged) requireExactPositionals(parsed, 0);
+    else if (!sinceReview || parsed.options.has("history")) requirePositionals(parsed, 1);
     const target = optionString(parsed.options, "repo") ?? process.cwd();
     const task = parsed.positionals.join(" ");
     const history = parsed.options.has("history");
     const report =
-      parsed.command === "peek" ? peek(target, task, history) : buildHandoff(loadConfig(target).root, task, { history, sinceReview });
+      parsed.command === "peek"
+        ? peek(target, task, { history, staged })
+        : buildHandoff(loadConfig(target).root, task, { history, sinceReview, staged });
     if (json) output(report, true);
     else output(parsed.options.has("html") ? renderHandoffHtml(report) : renderHandoffText(report), false);
     if (report.health?.verdict === "blocked") process.exitCode = 2;
@@ -485,6 +490,7 @@ function parseArguments(args: string[]): ParsedArguments {
     "html",
     "history",
     "since-review",
+    "staged",
     "dry-run",
     "allow-repository-mismatch",
     "allow-unreachable-history",
@@ -539,8 +545,8 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   "pack-refresh": ["override"],
   "pack-override": ["actor", "reason", "task", "duration"],
   health: ["brief"],
-  handoff: ["html", "history", "since-review"],
-  peek: ["html", "history"],
+  handoff: ["html", "history", "since-review", "staged"],
+  peek: ["html", "history", "staged"],
   "recover-ledger": [],
   validate: [],
   proposals: [],
@@ -646,6 +652,7 @@ const HELP = `Context Atlas — evidence-backed temporal project memory
 
 Usage:
   context-atlas version [--json]
+  context-atlas peek --staged [--history] [--html | --json] [--repo PATH]
   context-atlas peek <task-or-path> [--history] [--html | --json] [--repo PATH]
   context-atlas init [repo] [--name NAME] [--dry-run]
   context-atlas sync [--repo PATH]
@@ -663,6 +670,7 @@ Usage:
   context-atlas pack-refresh <snapshot-id> [--override ID]
   context-atlas pack-override --actor human:<id> --reason TEXT [--task TEXT] [--duration MINUTES]
   context-atlas health [--brief | --json] [--repo PATH]
+  context-atlas handoff --staged [--history] [--html | --json] [--repo PATH]
   context-atlas handoff <task-or-path> [--history] [--html | --json] [--repo PATH]
   context-atlas handoff --since-review [task-or-path] [--html | --json] [--repo PATH]
   context-atlas recover-ledger
@@ -697,6 +705,7 @@ Handoff and health:
   health returns JSON by default. Use --brief for a short index and review check.
   handoff ranks matching files and tests for inspection. Use --html for an offline checklist.
   handoff --since-review lists visible changes since the last recorded human overview review.
+  Use --staged with peek or handoff to suggest tests for files in the next commit. No tests are run.
   Give peek or handoff an exact relative path to find related tests or files.
   Add --history to rank by shared changes in up to 250 recent local commits.
   Reports can contain task text and relative paths. Review them before sharing.

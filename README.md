@@ -39,6 +39,21 @@ Any new commit can invalidate the review, even if it is unrelated. Path matches 
 
 [Walk through the CLI](docs/QUICK_START.md) · [Test the first run](docs/FIRST_RUN_PILOT.md) · [Help build the public alpha](https://github.com/moelomda/context-atlas/issues/8) · [Find a contribution](docs/CONTRIBUTOR_PATHS.md)
 
+## Which tests should I check before committing?
+
+Already staged changes in a local project? Run this from the Context Atlas source checkout. Replace `/path/to/repo` with your working tree. You can try it before installing dependencies or initializing Atlas.
+
+```sh
+npm run --silent peek -- --staged --repo /path/to/repo
+npm run --silent peek -- --staged --history --repo /path/to/repo
+```
+
+For an initialized project, use `node dist/cli.js handoff --staged --history --repo /path/to/repo` after building Atlas. The same health and sync checks apply. Add `--html` for an offline checklist or `--json` for a script.
+
+Atlas lists up to four staged files and four tests. Each test shows whether it is staged and which displayed files led to the suggestion. The first command uses names. The second can also find tests with different names by checking recent commits. For example, a staged `src/billing.ts` can bring up `tests/limits.test.ts` if the pair changed together. A test can appear just because it is already staged.
+
+Only visible, existing, tracked paths are eligible. Atlas skips deletions, links, conflicts and unstaged-only additions. Renames can appear under the new name. A partially staged file can differ from your working copy. Review `git diff --cached` and run the relevant tests yourself. Atlas does not stage files, execute tests or certify coverage.
+
 ## Find the test for a file
 
 Pass a repository-relative path instead of a task. Start with a source file to look for tests, or with a failing test to find code to inspect. Try both directions in this checkout before setup.
