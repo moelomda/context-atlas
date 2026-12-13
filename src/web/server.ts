@@ -4,7 +4,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertionPresentationWarnings, getPresentedAssertion, queryPresentedAssertions } from "../core/claim-status.js";
-import { ContractSnapshotChangedError, CONTRACT_VERSION, makeContractEnvelope, withStableContractRead } from "../core/contracts.js";
+import {
+  ContractSnapshotChangedError,
+  CONTRACT_VERSION,
+  makeContractEnvelope,
+  type StableContractReadContext,
+  withStableContractRead,
+} from "../core/contracts.js";
 import {
   applyExternalImportText,
   ExternalImportInputError,
@@ -17,6 +23,7 @@ import {
 import { getHealthReport } from "../core/health.js";
 import { approveProposal, listProposals, rejectProposal } from "../core/proposals.js";
 import { explainEntity, getEvidenceRecord, getGraph, getOverview, getTimeline, searchAtlas } from "../core/query.js";
+import { currentReviewSnapshot, matchesReviewSnapshot, REVIEW_CHANGED } from "../core/review-snapshot.js";
 import { findSecrets } from "../core/security.js";
 import { getAssertionEvolution, getAssertionHistory, getAssertionReviewHistory } from "../core/temporal.js";
 import type { ProposalRecord } from "../core/types.js";
@@ -209,9 +216,13 @@ async function handleRequest(
 function handleVersionedApi(repoRoot: string, url: URL, request: IncomingMessage, response: ServerResponse): void {
   response.setHeader("X-Context-Atlas-Contract", CONTRACT_VERSION);
   const headOnly = request.method === "HEAD";
-  const send = <T>(kind: string, query: () => T, warningBuilder: (data: T) => string[] = () => []): void => {
-    const envelope = withStableContractRead(repoRoot, () => {
-      const data = query();
+  const send = <T>(
+    kind: string,
+    query: (context: StableContractReadContext) => T,
+    warningBuilder: (data: T) => string[] = () => [],
+  ): void => {
+    const envelope = withStableContractRead(repoRoot, (context) => {
+      const data = query(context);
       return makeContractEnvelope(repoRoot, kind, data, warningBuilder(data));
     });
     sendJson(response, 200, envelope, headOnly);
@@ -306,7 +317,7 @@ function handleVersionedApi(repoRoot: string, url: URL, request: IncomingMessage
       return;
     }
     case REVIEW_WORKSPACE_PATH: {
-      send("review-workspace", () => buildReviewWorkspace(repoRoot));
+      send("review-workspace", (context) => buildReviewWorkspace(repoRoot, context));
       return;
     }
     case REVIEW_SESSION_PATH: {
@@ -546,12 +557,17 @@ async function handleVersionedPost(
   }
 }
 
-function buildReviewWorkspace(repoRoot: string): Record<string, unknown> {
-  const proposals = listProposals(repoRoot);
+function buildReviewWorkspace(repoRoot: string, { database }: StableContractReadContext): Record<string, unknown> {
+  const proposals = database.listProposals();
   const reviewTrails = proposalReviewTrails(repoRoot, proposals);
   const pending = proposals.filter((proposal) => proposal.status === "pending");
   const history = proposals.filter((proposal) => proposal.status !== "pending").slice(0, 200);
-  const pendingSummaries = pending.map((proposal) => reviewProposalSummary(repoRoot, proposal, true, reviewTrails.get(proposal.id)));
+  const snapshot = pending.some((proposal) => proposal.kind === "context_update") ? currentReviewSnapshot(repoRoot, database) : null;
+  const pendingSummaries = pending.map((proposal) => {
+    const summary = reviewProposalSummary(repoRoot, proposal, true, reviewTrails.get(proposal.id));
+    const snapshotWarning = proposal.kind === "context_update" && !matchesReviewSnapshot(proposal, snapshot) ? REVIEW_CHANGED : null;
+    return { ...summary, snapshotWarning, evidenceReady: summary.evidenceReady && !snapshotWarning };
+  });
   const grouped = new Map<string, typeof pendingSummaries>();
   for (const proposal of pendingSummaries) {
     const groupId = proposal.conflictGroup ?? `proposal:${proposal.id}`;
@@ -576,8 +592,7 @@ function buildReviewWorkspace(repoRoot: string): Record<string, unknown> {
     generatedAt: new Date().toISOString(),
     authorityNotice:
       "Only an explicitly confirmed human browser review can change proposal status. Pending proposals are not project truth.",
-    evidenceNotice:
-      "Approval is available only when every linked evidence record is currently verified; source code remains authoritative.",
+    evidenceNotice: "Approval requires verified evidence. Project overviews must also match the current synchronized snapshot.",
     counts: {
       pending: pending.length,
       conflictGroups: conflictGroups.filter((group) => group.unresolved).length,
@@ -898,6 +913,7 @@ function validateReviewRequest(value: unknown): ReviewRequest | { error: string;
 
 function mapProposalReviewError(error: unknown): { status: number; code: string; message: string } {
   const message = error instanceof Error ? error.message : "The proposal review could not be completed.";
+  if (message === REVIEW_CHANGED) return { status: 409, code: "overview_snapshot_changed", message };
   if (/Unknown proposal/i.test(message)) return { status: 404, code: "proposal_not_found", message };
   if (/already (approved|rejected|superseded)/i.test(message)) return { status: 409, code: "proposal_already_reviewed", message };
   if (/conflicting pending proposals/i.test(message)) return { status: 409, code: "proposal_conflict", message };

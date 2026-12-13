@@ -5,11 +5,13 @@ import { atlasDirectory, initializeConfig, loadConfig, previewInitialization } f
 import { buildContextPack, createContextPackOverride } from "./core/context-pack.js";
 import { AtlasDatabase } from "./core/database.js";
 import { applyExternalImport, previewExternalImport, type ExternalImportRequest } from "./core/external-import.js";
+import { buildHandoff, summarizeHealth } from "./core/handoff.js";
 import { getHealthReport } from "./core/health.js";
 import { getRepoStatus } from "./core/git.js";
 import { syncRepository } from "./core/ingest.js";
 import { flushLedgerOutbox } from "./core/ledger.js";
 import { diffContextPackSnapshots, listContextPackHistory, refreshContextPack, saveContextPack } from "./core/pack-lifecycle.js";
+import { peek } from "./core/peek.js";
 import { approveProposal, createProposal, listProposals, rejectProposal } from "./core/proposals.js";
 import { explainEntity, getGraph, getOverview, getTimeline, searchAtlas } from "./core/query.js";
 import { getAssertionEvolution, getAssertionHistory, getAssertionReviewHistory } from "./core/temporal.js";
@@ -24,6 +26,7 @@ import {
   writePortableExport,
 } from "./core/portable.js";
 import { applyRetention, generatePrivacyReport, listRetentionTombstones, previewRetention } from "./core/privacy.js";
+import { renderHandoffHtml, renderHandoffText, renderHealthSummary } from "./handoff-view.js";
 import { getVersionInfo } from "./version.js";
 import { startWebServer } from "./web/server.js";
 
@@ -52,6 +55,24 @@ async function main(): Promise<void> {
     return;
   }
   assertAllowedOptions(parsed);
+  if (parsed.command === "health" && parsed.options.has("brief")) {
+    if (json) throw new Error("health --brief cannot be combined with --json.");
+    requireExactPositionals(parsed, 0);
+  }
+  if (parsed.command === "handoff" || parsed.command === "peek") {
+    if (json && parsed.options.has("html")) throw new Error(`${parsed.command} --html cannot be combined with --json.`);
+    const sinceReview = parsed.options.has("since-review");
+    if (!sinceReview || parsed.options.has("history")) requirePositionals(parsed, 1);
+    const target = optionString(parsed.options, "repo") ?? process.cwd();
+    const task = parsed.positionals.join(" ");
+    const history = parsed.options.has("history");
+    const report =
+      parsed.command === "peek" ? peek(target, task, history) : buildHandoff(loadConfig(target).root, task, { history, sinceReview });
+    if (json) output(report, true);
+    else output(parsed.options.has("html") ? renderHandoffHtml(report) : renderHandoffText(report), false);
+    if (report.health?.verdict === "blocked") process.exitCode = 2;
+    return;
+  }
 
   if (parsed.command === "init") {
     const target = optionString(parsed.options, "repo") ?? parsed.positionals[0] ?? process.cwd();
@@ -194,9 +215,15 @@ async function main(): Promise<void> {
       );
       break;
     }
-    case "health":
-      output(getHealthReport(root), true);
+    case "health": {
+      const brief = parsed.options.has("brief");
+      const report = getHealthReport(root);
+      if (brief) {
+        const summary = renderHealthSummary(summarizeHealth(report));
+        output(`${summary}\nFor details and component records (${report.components.length}), run health without --brief.`, false);
+      } else output(report, true);
       break;
+    }
     case "recover-ledger": {
       requireExactPositionals(parsed, 0);
       const database = new AtlasDatabase(root);
@@ -452,7 +479,16 @@ function parseArguments(args: string[]): ParsedArguments {
   const command = args.shift() ?? "";
   const positionals: string[] = [];
   const options = new Map<string, string | boolean>();
-  const booleanOptions = new Set(["json", "dry-run", "allow-repository-mismatch", "allow-unreachable-history"]);
+  const booleanOptions = new Set([
+    "json",
+    "brief",
+    "html",
+    "history",
+    "since-review",
+    "dry-run",
+    "allow-repository-mismatch",
+    "allow-unreachable-history",
+  ]);
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index] as string;
     if (value.startsWith("--")) {
@@ -502,7 +538,9 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   "pack-diff": [],
   "pack-refresh": ["override"],
   "pack-override": ["actor", "reason", "task", "duration"],
-  health: [],
+  health: ["brief"],
+  handoff: ["html", "history", "since-review"],
+  peek: ["html", "history"],
   "recover-ledger": [],
   validate: [],
   proposals: [],
@@ -608,6 +646,7 @@ const HELP = `Context Atlas — evidence-backed temporal project memory
 
 Usage:
   context-atlas version [--json]
+  context-atlas peek <task-or-path> [--history] [--html | --json] [--repo PATH]
   context-atlas init [repo] [--name NAME] [--dry-run]
   context-atlas sync [--repo PATH]
   context-atlas status [--repo PATH]
@@ -623,7 +662,9 @@ Usage:
   context-atlas pack-diff <left-snapshot-id> <right-snapshot-id>
   context-atlas pack-refresh <snapshot-id> [--override ID]
   context-atlas pack-override --actor human:<id> --reason TEXT [--task TEXT] [--duration MINUTES]
-  context-atlas health
+  context-atlas health [--brief | --json] [--repo PATH]
+  context-atlas handoff <task-or-path> [--history] [--html | --json] [--repo PATH]
+  context-atlas handoff --since-review [task-or-path] [--html | --json] [--repo PATH]
   context-atlas recover-ledger
   context-atlas validate
   context-atlas proposals [pending|approved|rejected|superseded]
@@ -650,6 +691,16 @@ Usage:
   context-atlas verify-backup <directory>
   context-atlas restore <directory> --confirm RESTORE
   context-atlas serve [--host 127.0.0.1] [--port 4242]
+
+Handoff and health:
+  Before init, peek suggests tracked paths without creating an index or checking review status.
+  health returns JSON by default. Use --brief for a short index and review check.
+  handoff ranks matching files and tests for inspection. Use --html for an offline checklist.
+  handoff --since-review lists visible changes since the last recorded human overview review.
+  Give peek or handoff an exact relative path to find related tests or files.
+  Add --history to rank by shared changes in up to 250 recent local commits.
+  Reports can contain task text and relative paths. Review them before sharing.
+  Critical findings block handoff paths. handoff and validate then exit 2, while health exits 0.
 
 Safety model:
   Repository observations are automatic and evidence-backed. Generated narratives remain pending

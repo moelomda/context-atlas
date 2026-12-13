@@ -2046,7 +2046,9 @@
       summary: String(proposal.summary || "No proposal summary was recorded."),
       evidence,
       evidenceIds: asArray(proposal.evidenceIds).map(String),
-      evidenceReady: declaredReady && evidence.length > 0 && evidence.every((item) => item.permittedForCurrentUse),
+      snapshotWarning: String(proposal.snapshotWarning || ""),
+      evidenceReady:
+        declaredReady && !proposal.snapshotWarning && evidence.length > 0 && evidence.every((item) => item.permittedForCurrentUse),
       riskFlags: asArray(proposal.riskFlags).map(String),
       status: String(proposal.status || "pending"),
       createdAt: String(proposal.createdAt || ""),
@@ -2103,7 +2105,7 @@
     const approvalReason = unresolvedConflict
       ? "Reject obsolete alternatives in this conflict set before approving the remaining proposal."
       : !proposal.evidenceReady
-        ? "Approval is blocked because current evidence has not been verified."
+        ? proposal.snapshotWarning || "Approval is blocked because current evidence has not been verified."
         : "Approve this proposal into durable project memory.";
     const risks = proposal.riskFlags.length
       ? proposal.riskFlags.map((flag) => `<span class="risk-flag">${escapeHTML(titleCase(flag))}</span>`).join("")
@@ -2125,8 +2127,8 @@
         <div><dt>Target</dt><dd>${escapeHTML(proposal.targetId || "Project-wide context")}</dd></div>
       </dl>
       <div class="review-risk-flags" aria-label="Proposal risk flags">${risks}</div>
-      ${proposal.evidenceReady ? "" : `<div class="review-evidence-warning" data-tone="danger"><strong>Do not approve yet</strong><span>At least one evidence record is missing, stale, policy-denied, or otherwise unverified for the current source snapshot.</span></div>`}
-      ${unresolvedConflict ? `<div class="review-evidence-warning" data-tone="warning"><strong>Conflict must be narrowed</strong><span>Compare the alternatives and reject obsolete versions. Approval becomes available when one pending candidate remains.</span></div>` : ""}
+      ${proposal.evidenceReady ? "" : `<div class="review-evidence-warning" data-tone="danger"><strong>Do not approve yet</strong><span>${escapeHTML(proposal.snapshotWarning || "At least one evidence record is missing, stale, policy-denied, or otherwise unverified for the current source snapshot.")}</span></div>`}
+      ${unresolvedConflict ? `<div class="review-evidence-warning" data-tone="warning"><strong>Conflict must be narrowed</strong><span>Compare the alternatives and reject obsolete versions. The remaining candidate still needs current evidence and a matching snapshot.</span></div>` : ""}
       <details class="review-evidence-details">
         <summary>Inspect evidence <span>${proposal.evidence.length}</span></summary>
         ${reviewEvidenceMarkup(proposal.evidence)}
@@ -2241,7 +2243,7 @@
           <div><strong>${history.length}</strong><span>Recent decisions</span></div>
         </div>
         <div class="review-boundary-note"><strong>Local human gate</strong><span>Every decision requires a confirmation dialog, an attributed <code>human:&lt;id&gt;</code>, a rationale, current in-memory session proof, and the exact same browser origin.</span></div>
-        ${evidenceWarnings ? `<div class="review-global-warning" role="status"><strong>Evidence changed since proposal creation</strong><span>${plural(evidenceWarnings, "proposal")} cannot be approved until every linked record is current and verified. Rejection remains available.</span></div>` : `<div class="review-global-current"><strong>Pending evidence verified</strong><span>${escapeHTML(String(data.evidenceNotice || "Evidence is verified for the current snapshot, not runtime correctness."))}</span></div>`}
+        ${evidenceWarnings ? `<div class="review-global-warning" role="status"><strong>Evidence changed since proposal creation</strong><span>${plural(evidenceWarnings, "proposal")} need current evidence and a matching snapshot before approval. Rejection remains available.</span></div>` : `<div class="review-global-current"><strong>Pending evidence verified</strong><span>${escapeHTML(String(data.evidenceNotice || "Evidence is verified for the current snapshot, not runtime correctness."))}</span></div>`}
       </section>
       <div class="review-queue" aria-label="Pending proposal review queue">${groupMarkup}</div>
       <section class="review-history surface" aria-labelledby="review-history-heading">
@@ -2284,7 +2286,7 @@
       return;
     }
     if (action === "approve" && !proposal.evidenceReady) {
-      showToast("Approval is blocked until every linked evidence record is current and verified.", "warning");
+      showToast(proposal.snapshotWarning || "Approval is blocked until every linked evidence record is current and verified.", "warning");
       return;
     }
     const existingActor = dom.reviewActor.value;

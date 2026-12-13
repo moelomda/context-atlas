@@ -1,28 +1,89 @@
 # Context Atlas
 
-**Pick up a coding task after the repository changes.** Context Atlas shows developers and coding agents when a reviewed project summary needs another look and points to code and tests worth reading.
+**Can you still trust yesterday’s handoff?** Context Atlas checks a reviewed project summary against your Git checkout and points developers and coding agents to files and tests for the next task.
 
-Local-first · Read-only MCP · [MIT](LICENSE) · Experimental alpha, source checkout only
+Experimental alpha · Local-first · Read-only MCP · [MIT](LICENSE) · [CI](https://github.com/moelomda/context-atlas/actions/workflows/ci.yml) · [CodeQL](https://github.com/moelomda/context-atlas/actions/workflows/codeql.yml)
 
-## Try a handoff
+Your teammate reviewed a two-retry limit. A new commit raises it to three. Both versions pass their tests. **Sync updates the index. Only another review can approve the new explanation.**
 
-With Git 2.28+, npm and Node.js `>=24.12.0 <25`, run this in a fresh directory:
+## Try it before setup
+
+From the root of a Context Atlas source checkout, use Git 2.28+, npm and Node.js `>=24.12.0 <25`. These two examples need no dependency install, build, account or model key.
 
 ```sh
-git clone https://github.com/moelomda/context-atlas.git
-cd context-atlas
+npm run --silent peek -- "Review MCP"
 npm run demo
 ```
 
-The demo runs a synthetic regression test using Node's experimental TypeScript support. No dependency install, build, account or model key is needed. It creates its own temporary Git repository, simulates a review **only inside that test**, and cleans up afterwards. It does not index your checkout.
+**Find a starting point.** The first command ranks tracked paths in this checkout. Look for `src/mcp/server.ts` and `tests/mcp.test.ts`. To try your own Git working tree before initializing Atlas, replace the path below.
 
-1. The first commit allows two billing retries. The reviewed overview is `CURRENT`.
-2. A second commit allows three. Atlas reports `STALE` because Git HEAD changed.
-3. After sync the index is up to date, but the old review is still `STALE`. The task pack points to `src/billing.mjs` and `tests/billing.test.mjs`.
+```sh
+npm run --silent peek -- "Change billing retries" --repo /path/to/repo
+```
 
-A changed commit prompts a review even if the change is unrelated. File matches are navigation hints. Check the code and tests before relying on them.
+Append `--json` for a script or `--html` for an offline checklist. Redirect HTML to a new private file outside the target working tree. Keep `--silent` so npm’s banner stays out of the report. You can also use `node --experimental-transform-types scripts/peek.mjs "Review MCP"` without npm.
 
-[Walk through the CLI](docs/QUICK_START.md) · [Test the first run](docs/FIRST_RUN_PILOT.md) · [Help build the alpha](https://github.com/moelomda/context-atlas/issues/8) · [CI](https://github.com/moelomda/context-atlas/actions/workflows/ci.yml) · [CodeQL](https://github.com/moelomda/context-atlas/actions/workflows/codeql.yml)
+By default, `peek` reads Git index names, local file metadata and the optional `.atlasignore` policy. It creates no Atlas store and makes no assessment of health or review status. It skips untracked paths, links, excluded folders and recognized sensitive names. It checks up to 50,000 index entries, reports truncation, and refuses inventories over 16 MiB. File names and task text can still be private. If Atlas state already exists, use [the checked handoff](#take-a-task-into-your-next-session).
+
+**See a review go stale.** The second command runs a synthetic handoff. Both source commands use Node’s experimental TypeScript support.
+
+The demo creates a temporary repository, tests both revisions and simulates a review. It checks which files changed since that review, then cleans up. It leaves your checkout unindexed.
+
+| What changed | Index | Reviewed overview | Where to start |
+| --- | --- | --- | --- |
+| Two retries, reviewed | Current | Current | Check the implementation and test |
+| Three retries, before sync | Out of date | Stale | Inspect the critical evidence finding |
+| After sync | Current | Still stale | Read `src/billing.mjs` and `tests/billing.test.mjs` before another review |
+
+Any new commit can invalidate the review, even if it is unrelated. Path matches help you navigate. Check the code to find out what changed.
+
+[Walk through the CLI](docs/QUICK_START.md) · [Test the first run](docs/FIRST_RUN_PILOT.md) · [Help build the public alpha](https://github.com/moelomda/context-atlas/issues/8) · [Find a contribution](docs/CONTRIBUTOR_PATHS.md)
+
+## Find the test for a file
+
+Pass a repository-relative path instead of a task. Start with a source file to look for tests, or with a failing test to find code to inspect. Try both directions in this checkout before setup.
+
+```sh
+npm run --silent peek -- src/mcp/server.ts
+npm run --silent peek -- tests/mcp.test.ts --history
+```
+
+Names are a starting point. For example, `calendar/startOfDay/index.ts` and `calendar/startOfDay/test.ts` share a module name. When names differ, `--history` also looks for paths that changed together. It reports counts for the suggestions shown. Verify the connection in the code and run the test.
+
+- Use the exact path from the repository root, even if you run the command from a subdirectory. Add `--json` or `--html` for the same results. Once initialized, use `handoff` with the same arguments.
+- History is optional and local. Atlas reads change statuses and names over at most 250 recent commits, respecting a lower configured commit limit after setup. It skips merge and root diffs, and changes with more than 20 added or modified paths. Only paths visible in the current inventory can appear.
+- Shallow history, renamed files and reused names can hide or suggest connections. Shared edits cannot establish test coverage. If no commit is available, omit `--history`.
+
+## Take a task into your next session
+
+Once you have [built Atlas and initialized a repository](#quick-start), ask for a short health check or a task-specific checklist. Replace `/path/to/repo` with the initialized repository. Save the optional HTML in a private location outside that repository so the new file cannot affect the scan.
+
+```sh
+node dist/cli.js health --brief --repo /path/to/repo
+node dist/cli.js handoff "Change billing retries" --repo /path/to/repo
+node dist/cli.js handoff "Change billing retries" --repo /path/to/repo --html > ../handoff.html
+```
+
+![Offline task handoff from a synthetic billing project. The index is current, review is pending, and the checklist highlights the retry implementation and test.](docs/assets/handoff.png)
+
+Open the HTML locally in a browser. Check off the paths as you inspect them. The page makes no network requests and cannot approve a review. Generate a fresh snapshot after changes. Review the task text, commit ID and paths before sharing it.
+
+- `handoff` ranks file names by task words and separates likely tests by naming convention. It lists up to four paths per group, reports additional matches and flags an incomplete scan. A missing match says nothing about test coverage.
+- `handoff --json` returns the same findings and navigation data for scripts. An outdated index hides file suggestions. Critical findings block suggestions even with a current index and make `handoff` and `validate` exit with code 2.
+- `health` and `health --json` return the full JSON report. `health --brief` prints a short summary. All three exit successfully when the report completes, including when it finds critical issues.
+
+### What changed since the last review?
+
+After a human approves a project overview, you can pick up where they left off. Even after several syncs, the comparison starts at the commit recorded during approval. Supply a task to narrow the list.
+
+```sh
+node dist/cli.js handoff --since-review --repo /path/to/repo
+node dist/cli.js handoff --since-review "billing" --repo /path/to/repo --html > ../billing-review.html
+```
+
+Read **Added** and **Modified** as net changes between commits. **Uncommitted now** flags current local edits when the working tree has changed. Atlas cannot reconstruct local edits from the time of review. Only existing paths allowed by the current scan appear. Deleted names are omitted and a rename can appear as an addition. Check Git separately for the full diff.
+
+If the repository changed while a proposal was waiting for review, run `sync`, compare the proposals and reject obsolete ones before approving a fresh overview. A review recorded without a snapshot needs a fresh approval to establish a comparison point. Neither syncing nor checking off paths grants approval.
 
 ## What Atlas keeps
 
@@ -175,6 +236,8 @@ Run `node dist/cli.js version` for concise installed-version output or `node dis
 
 - Diagnose installation: `version`, `--version`, and `-v` work outside an initialized repository; `version --json` reports the package version, supported Node.js range, active Node.js version, platform, and architecture.
 - Explore: `overview`, `map`, `timeline`, `search`, `explain`, `evidence`, `assertions`, `assertion-history`, `assertion-evolution`.
+- Preview tracked paths before setup with `peek <task> [--html | --json] [--repo PATH]`.
+- Resume a task with `health --brief` or `handoff <task> [--html | --json]`.
 - Prepare an agent: `pack <task> [--budget N] [--json]`, `pack-save <task>`, `pack-history`, `pack-diff <left> <right>`, `pack-refresh <snapshot>`.
 - Maintain memory: `sync`, `proposals`, `propose`, `approve`, `reject`; approve/reject are also available to a human in the protected loopback dashboard.
 - Add selected evidence: `source-import-preview <file>` followed by `source-import <file> --plan <id> --confirm IMPORT`; the dashboard provides the same preview/consent boundary for one browser-selected file or pasted summary.

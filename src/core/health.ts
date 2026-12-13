@@ -399,7 +399,14 @@ export function getHealthReport(repoRoot: string, database?: AtlasDatabase, know
   );
 
   const pending = db.listProposals("pending");
-  const conflictGroups = new Set(pending.map((proposal) => proposal.conflictGroup).filter(Boolean));
+  // Group IDs survive rejection for audit history. Only competing pending proposals still block review.
+  const seenGroups = new Set<string>();
+  const conflictGroups = new Set<string>();
+  for (const { conflictGroup } of pending) {
+    if (!conflictGroup) continue;
+    if (seenGroups.has(conflictGroup)) conflictGroups.add(conflictGroup);
+    seenGroups.add(conflictGroup);
+  }
   checks.push(
     check(
       "proposal-conflicts",

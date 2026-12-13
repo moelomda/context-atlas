@@ -39931,7 +39931,13 @@ function getHealthReport(repoRoot, database, knownRepository) {
     )
   );
   const pending = db.listProposals("pending");
-  const conflictGroups = new Set(pending.map((proposal) => proposal.conflictGroup).filter(Boolean));
+  const seenGroups = /* @__PURE__ */ new Set();
+  const conflictGroups = /* @__PURE__ */ new Set();
+  for (const { conflictGroup } of pending) {
+    if (!conflictGroup) continue;
+    if (seenGroups.has(conflictGroup)) conflictGroups.add(conflictGroup);
+    seenGroups.add(conflictGroup);
+  }
   checks.push(
     check2(
       "proposal-conflicts",

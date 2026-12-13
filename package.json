@@ -54,6 +54,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "peek": "node --experimental-transform-types scripts/peek.mjs",
     "demo": "node --experimental-transform-types --test --test-reporter=spec scripts/demo.mjs",
     "dev": "tsx src/cli.ts",
     "start": "node dist/cli.js",

@@ -57,6 +57,10 @@ test("a new HEAD makes reviewed overview prose visibly stale until a fresh revie
     "human:stale-test",
   );
 
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const brief = () => execFileSync(process.execPath, [cli, "health", "--brief", "--repo", root], { encoding: "utf8", windowsHide: true });
+  assert.match(brief(), /Index current \| Reviewed overview current/);
+
   const freshBefore = getOverview(root);
   const acceptedSummary = String(freshBefore.summary);
   const firstClaim = overviewClaim(freshBefore);
@@ -86,6 +90,12 @@ test("a new HEAD makes reviewed overview prose visibly stale until a fresh revie
   );
   assert.ok((staleBeforeSync.warnings as string[]).some((warning) => /project\.overview is stale/i.test(warning)));
   assert.equal(liveClaim.value.summary, acceptedSummary, "history stays available only inside the explicitly stale claim projection");
+  const blocked = brief();
+  assert.match(blocked, /^BLOCKED /);
+  assert.match(blocked, /CRITICAL .*evidence-locator-integrity/);
+  assert.match(blocked, /Index not current \| Reviewed overview not current/);
+  assert.match(blocked, /CRITICAL [^\n]*\nWARNING [^\n]*\nStop\./);
+  assert.doesNotMatch(blocked, /runs sync|approve an overview/);
   const staleHealth = getHealthReport(root);
   assert.equal(staleHealth.checks.find((item) => item.id === "repository-sync")?.status, "warning");
   assert.equal(staleHealth.checks.find((item) => item.id === "approved-overview")?.status, "warning");
@@ -172,6 +182,7 @@ test("a new HEAD makes reviewed overview prose visibly stale until a fresh revie
   });
 
   syncRepository(root);
+  assert.match(brief(), /Index current \| Reviewed overview not current/);
   const staleAfterSync = getOverview(root);
   const persistedStaleClaim = overviewClaim(staleAfterSync);
   assert.equal(persistedStaleClaim.status, "stale");
@@ -219,6 +230,7 @@ test("a new HEAD makes reviewed overview prose visibly stale until a fresh revie
   assert.ok(revisionProposal, "synchronization must create a reviewable replacement overview");
   approveProposal(root, revisionProposal.id, "Reviewed the changed HEAD and accepted this replacement overview.", "human:stale-test");
 
+  assert.match(brief(), /Index current \| Reviewed overview current/);
   const freshAfterReview = getOverview(root);
   const refreshedClaim = overviewClaim(freshAfterReview);
   assert.equal(refreshedClaim.status, "current");

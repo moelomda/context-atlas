@@ -7,6 +7,18 @@ import { findGitRoot } from "./git.js";
 
 export const ATLAS_DIRECTORY = ".context-atlas";
 export const CONFIG_FILE = "config.json";
+export const DEFAULT_MAX_FILES = 50_000;
+export const DEFAULT_EXCLUDED_PATHS = [
+  ".git",
+  ".context-atlas",
+  "node_modules",
+  "vendor",
+  "dist",
+  "build",
+  "coverage",
+  ".next",
+  ".cache",
+] as const;
 export const GUIDANCE_EXTRACTOR_VERSION = "repository-extractor-v2";
 export const GUIDANCE_WATERMARK_SCHEMA_VERSION = 1;
 const ATLAS_GITIGNORE_RULES = ["atlas.db", "atlas.db-*", "exports/", "backups/", "migrations/", "packs/"] as const;
@@ -57,8 +69,8 @@ export function initializeConfig(repoCandidate: string, projectName?: string): A
     defaultTokenBudget: 8_000,
     maxCommits: 5_000,
     maxComponentDepth: 2,
-    maxFiles: 50_000,
-    excludedPaths: [".git", ".context-atlas", "node_modules", "vendor", "dist", "build", "coverage", ".next", ".cache"],
+    maxFiles: DEFAULT_MAX_FILES,
+    excludedPaths: [...DEFAULT_EXCLUDED_PATHS],
   };
   atomicWriteJson(filePath, config);
   return config;

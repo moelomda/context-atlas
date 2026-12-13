@@ -14,7 +14,18 @@ below remains an **unreleased release candidate**; its dated heading is the
 candidate identity used by release validation, not evidence that a GitHub
 Release or package has been published.
 
+### Review and handoff
+
+- Added `handoff --since-review [task]` to show visible changes since the last recorded human overview approval, including a separate label for local edits.
+- Blocked stale overview proposals at approval time and added a dashboard warning. Older proposals without a recorded snapshot require a refresh.
+- Fixed a health check that kept blocking handoffs after reviewers resolved a conflict by rejecting obsolete proposals.
+
 ### First run
+
+- Added file-to-test and test-to-file lookup to `peek` and `handoff`. An exact relative path can use `--history` to include counts of recent shared changes. Name matching now recognizes adjacent `index.ts` and `test.ts` files.
+- Added `peek <task>` and the source shortcut `npm run --silent peek -- "Review MCP"`. They suggest tracked paths before initialization, apply the default exclusions and `.atlasignore`, and refuse existing Atlas state.
+- Added `handoff <task>` with a terminal checklist, a versioned JSON view and a self-contained offline HTML view. A stale index or critical finding withholds paths. The disposable demo checks both sides of synchronization.
+- Added `health --brief` to separate index freshness from review status. The default JSON report and the `validate` exit code remain unchanged.
 
 - Added `npm run demo` for source checkouts. A disposable billing test shows a reviewed overview going stale across commits, with task-pack file pointers after sync.
 - Added a voluntary five-person first-run protocol. No usage data is collected by the demo.

@@ -606,3 +606,20 @@ function result(
 ): EvidenceLocatorValidation {
   return { evidenceId, locatorKind, outcome, status, details };
 }
+
+/** Reuse the live, policy-filtered scan that backed this read's evidence checks.
+ * Stored component payloads alone cannot establish that a path is still visible. */
+export function navigationFiles(repoRoot: string): string[] {
+  const session = validationSessionStorage.getStore()?.get(validationSessionKey(repoRoot));
+  if (!session || session.context.policyLoadFailed) throw new Error("Navigation requires a stable read with a valid ignore policy.");
+  return currentObservation(session.context).safeFiles.filter(isNavigationPath);
+}
+
+export function isNavigationPath(file: string): boolean {
+  return (
+    file.length <= 240 &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(file) &&
+    parseSafeRelativePath(file) !== null &&
+    findSecrets(file).length === 0
+  );
+}

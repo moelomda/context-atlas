@@ -2,10 +2,11 @@ import { AtlasDatabase } from "./database.js";
 import { getCanonicalProjectEntity } from "./claim-status.js";
 import { validateEvidenceLocators } from "./evidence-validation.js";
 import { flushLedgerOutbox, stageLedgerEntry } from "./ledger.js";
+import { currentReviewSnapshot, matchesReviewSnapshot, REVIEW_CHANGED } from "./review-snapshot.js";
 import { sanitizeText } from "./security.js";
 import { recordAssertionRevisionInDatabase } from "./temporal.js";
 import type { EntityRecord, ProposalRecord } from "./types.js";
-import { newId, nowIso, sha256, slugify } from "./util.js";
+import { newId, nowIso, sha256, slugify, stableStringify } from "./util.js";
 
 export interface ProposalInput {
   kind: string;
@@ -25,8 +26,10 @@ export function createProposal(repoRoot: string, input: ProposalInput): Proposal
     if (!title.value || !summary.value) throw new Error("Proposal title and summary are required.");
     if (input.targetId && !database.getEntity(input.targetId)) throw new Error(`Unknown target entity: ${input.targetId}`);
     const kind = sanitizeText(input.kind, 80).value || "context_update";
+    let observedRepositoryEvidenceId: string | null = null;
     if (kind === "context_update") {
       const project = requireCanonicalProject(database);
+      observedRepositoryEvidenceId = project.primaryEvidenceId;
       if (input.targetId && input.targetId !== project.id) {
         throw new Error(
           `Project overview proposals can target only the canonical project entity ${project.id}; ${input.targetId} is not a valid overview subject.`,
@@ -49,6 +52,7 @@ export function createProposal(repoRoot: string, input: ProposalInput): Proposal
       payload: {
         ...(input.payload ?? { proposedNarrative: summary.value }),
         observedGuidanceWatermark,
+        ...(kind === "context_update" ? { observedRepositoryEvidenceId } : {}),
       },
       evidenceIds: input.evidenceIds,
       riskFlags: [
@@ -159,6 +163,12 @@ export function approveProposal(repoRoot: string, proposalId: string, note?: str
         }
       }
       const subjectId = proposalSubject(database, lockedProposal);
+      if (stableStringify(proposal) !== stableStringify(lockedProposal))
+        throw new Error("Proposal changed during review. Reload and retry.");
+      const reviewedSnapshot = lockedProposal.kind === "context_update" ? currentReviewSnapshot(repoRoot, database) : null;
+      if (lockedProposal.kind === "context_update" && !matchesReviewSnapshot(lockedProposal, reviewedSnapshot)) {
+        throw new Error(REVIEW_CHANGED);
+      }
       const predicate = proposalPredicate(lockedProposal);
       const scope = proposalScope(lockedProposal);
       const logicalId = canonicalLogicalId(lockedProposal, subjectId, predicate, scope);
@@ -243,6 +253,7 @@ export function approveProposal(repoRoot: string, proposalId: string, note?: str
             proposalId: proposal.id,
             proposalKind: proposal.kind,
             projectionEntityId: entityId,
+            ...(reviewedSnapshot ? { reviewedSnapshot } : {}),
             candidateAssertionId: proposal.payload.assertionId ?? null,
             reviewedGuidanceWatermark,
           },
@@ -252,7 +263,12 @@ export function approveProposal(repoRoot: string, proposalId: string, note?: str
       assertionId = assertion.id;
       const entity: EntityRecord = {
         ...entityBase,
-        payload: { ...entityBase.payload, assertionId: assertion.id, assertionLogicalId: assertion.logicalId },
+        payload: {
+          ...entityBase.payload,
+          assertionId: assertion.id,
+          assertionLogicalId: assertion.logicalId,
+          ...(reviewedSnapshot ? { reviewedAssertionId: assertion.id } : {}),
+        },
       };
       database.upsertEntity(entity, proposal.evidenceIds, `approved proposal ${proposal.id}`);
       const eventId = `event_approval_${proposal.id}`;

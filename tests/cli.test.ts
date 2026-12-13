@@ -74,6 +74,10 @@ test("CLI init preview is read-only and status exposes repository identity", () 
   assert.equal(existsSync(path.join(root, ".context-atlas")), false);
 
   runJson(cli, ["init", root, "--name", "CLI Fixture", "--json"]);
+  assert.match(runText(cli, ["health", "--brief", "--repo", root]), /Index current \| Reviewed overview not current/);
+  assert.throws(() => runText(cli, ["health", "--brief", "--json", "--repo", root]), /cannot be combined/);
+  assert.throws(() => runText(cli, ["health", "--brief=true", "--repo", root]), /does not accept a value/);
+  assert.throws(() => runText(cli, ["status", "--brief", "--repo", root]), /does not accept --brief/);
   const status = runJson(cli, ["status", "--repo", root]);
   const repository = status.repository as Record<string, unknown>;
   assert.match(String(repository.repositoryId), /^repo_[a-f0-9]{32}$/);

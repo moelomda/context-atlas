@@ -10,7 +10,7 @@ test("the source demo works offline without a build and leaves the caller's repo
   const root = mkdtempSync(path.join(tmpdir(), "atlas demo smoke-"));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
   const project = fileURLToPath(new URL("../", import.meta.url));
-  for (const file of ["package.json", "scripts/demo.mjs", "src/core"]) {
+  for (const file of ["package.json", "scripts/demo.mjs", "scripts/source-loader.mjs", "src/core"]) {
     cpSync(path.join(project, file), path.join(root, file), { recursive: true });
   }
   const temp = path.join(root, "temp");
@@ -36,6 +36,8 @@ test("the source demo works offline without a build and leaves the caller's repo
   assert.match(output, /Allow 3 billing retries/);
   assert.match(output, /Old review: STALE.*Repository HEAD changed/);
   assert.match(output, /After sync: index at [0-9a-f]+, old review still STALE/);
+  assert.match(output, /Handoff: BLOCKED before sync\. Index current, review still required after sync\./);
+  assert.match(output, /handoff --since-review found 2 visible changes against [a-f0-9]{12}/);
   assert.match(output, /src\/billing\.mjs/);
   assert.match(output, /tests\/billing\.test\.mjs/);
   for (const line of output.split(/\r?\n/)) {

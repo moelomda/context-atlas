@@ -1,0 +1,102 @@
+:root {
+  --ink: #142e31;
+  --muted: #506568;
+  --line: #cdd9d7;
+  --signal: #94f4d0;
+  --tint: #e2f6ec;
+  color: var(--ink);
+  background: #f3f6f4;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, dl, dd, fieldset { margin: 0 }
+body { overflow-wrap: anywhere }
+.preview { --signal: #b7dafa; --tint: #e8f4ff }
+.degraded { --signal: #ffce80; --tint: #fff3da }
+.blocked { --signal: #ffab97; --tint: #ffe8de }
+main { width: min(940px, 92%); margin: 0 auto; padding: 28px 0 }
+.row, header strong { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+header { margin-bottom: 20px }
+header strong { font-size: 21px; letter-spacing: -.8px; gap: 8px }
+header span, .stamp, dt, legend, h3, .verdict {
+  font: 600 12px/1.5 ui-monospace, "Liberation Mono", monospace;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+header span, dt, legend, h3, p, footer { color: var(--muted) }
+article, form, section, aside { background: white; border: 1px solid var(--line); border-radius: 16px }
+article { position: relative; overflow: hidden }
+.hero { background: #103436; color: white; padding: 32px 36px }
+.hero > * { position: relative }
+.verdict { display: inline-block; padding: 4px 10px; background: var(--signal); color: #142e31; border-radius: 5px }
+.map { position: absolute; top: -25px; right: -44px; width: 44%; stroke: #67bda9; stroke-width: 1px; fill: none }
+.map g { opacity: .43 }
+.map circle { fill: var(--signal); stroke: none }
+h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.1; max-width: 74%; letter-spacing: -.047em; margin: 16px 0 20px; text-wrap: balance }
+.stamp { color: #c7e0da; font-weight: 400; letter-spacing: .03em }
+time { white-space: nowrap; display: inline-block; margin-left: 18px }
+dl { position: relative; display: grid; grid-template-columns: 1fr 1.3fr 1fr; background: white; padding: 22px 0 }
+dl div { padding: 0 36px }
+dl div + div { border-left: 1px solid var(--line) }
+dd { font-weight: 650; font-size: 21px; letter-spacing: -.03em }
+dd::first-letter { text-transform: uppercase }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 16px; margin: 16px 0 22px }
+form, section, aside { padding: 24px 28px; min-width: 0 }
+h2 { font-size: 21px; line-height: 1.25; letter-spacing: -.035em }
+h3, legend { margin-top: 20px }
+p, summary, label { font-size: 15px }
+p { margin-top: 10px }
+.action, .done { background: var(--tint); padding: 14px 16px; border-radius: 9px; color: var(--ink); margin-top: 18px }
+details { margin-top: 16px }
+summary, button { color: #006a59; font-weight: 600; cursor: pointer }
+summary:hover, button:hover { text-decoration: underline }
+code { display: block; font: 14px/1.55 ui-monospace, "Liberation Mono", monospace; unicode-bidi: isolate }
+aside code { margin-top: 4px }
+button { flex: none; font: 600 14px/1 system-ui; background: transparent; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px }
+fieldset { border: 0; min-width: 0; padding: 0; margin-top: 20px }
+legend { padding: 0 }
+label { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; cursor: pointer }
+input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: #087462; cursor: pointer }
+label span { min-width: 0 }
+label small { display: block; margin-top: 4px; color: #006a59; font-size: 13px; font-weight: 600 }
+label:hover, label:has(:checked), .done { background: #e9f8f2 }
+label:has(:checked) code { text-decoration: line-through }
+.done { display: none }
+form:has(:checked):not(:has(input:not(:checked))) .done { display: block }
+:focus-visible { outline: 3px solid #09708a; outline-offset: 3px }
+footer { text-align: center; font-size: 13px }
+@media (max-width: 740px) {
+  main { padding: 16px 0 }
+  .hero, form, section, aside { padding: 20px }
+  .layout, dl { grid-template-columns: minmax(0, 1fr) }
+  dl { gap: 8px; padding: 16px 20px }
+  dl div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 }
+  dl div + div { border: 0 }
+  dd { font-size: 17px; text-align: right }
+  .map { opacity: .3; width: 250px; right: -75px }
+  h1 { max-width: 100% }
+  time { display: block; margin-left: 0 }
+  header strong { font-size: 17px }
+  header span, dt { font-size: 11px }
+}
+@media print {
+  main { width: 100%; padding: 0 }
+  .map, button { display: none }
+  .hero, .stamp, .verdict { background: white; color: black }
+  form, aside, label { break-inside: avoid }
+}
+.comparison { margin-top: 16px; padding: 20px 28px }
+.range { display: flex; align-items: center; gap: 16px }
+.range h3 { margin-top: 0 }
+.range code, .range strong { display: block; font-size: 17px; margin-top: 4px }
+.range .track { height: 2px; background: #7ab9ac; flex: 1; position: relative; margin: 0 5px }
+.track::before, .track::after { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; top: -4px; background: #087462 }
+.track::after { right: 0 }
+.range div:last-child { padding-left: 32px; border-left: 1px solid var(--line); margin-left: 32px }
+@media (max-width: 700px) {
+  .comparison { padding: 20px }
+  .range { display: grid; gap: 8px }
+  .range div:not(.track) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; border: 0; margin: 0; padding: 0 }
+  .track { display: none }
+  .range code, .range strong { font-size: 14px; margin-top: 0 }
+}

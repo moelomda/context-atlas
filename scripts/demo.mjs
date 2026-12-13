@@ -1,24 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-
-// Load just the core from a source checkout. Its NodeNext imports use the emitted .js suffix.
-const source = new URL("../src/", import.meta.url).href;
-registerHooks({
-  resolve(specifier, context, next) {
-    if (context.parentURL?.startsWith(source) && specifier.startsWith(".") && specifier.endsWith(".js")) {
-      return next(`${specifier.slice(0, -3)}.ts`, context);
-    }
-    return next(specifier, context);
-  },
-});
+import "./source-loader.mjs";
 
 const { initializeConfig } = await import("../src/core/config.ts");
 const { buildContextPack } = await import("../src/core/context-pack.ts");
+const { buildHandoff } = await import("../src/core/handoff.ts");
 const { syncRepository } = await import("../src/core/ingest.ts");
 const { approveProposal, listProposals } = await import("../src/core/proposals.ts");
 const { getEvidenceRecord, getOverview } = await import("../src/core/query.ts");
@@ -83,7 +73,13 @@ test("A new commit can make a reviewed handoff stale", (t) => {
   assert.equal(reviewed.assertions.overview.status, "current");
   console.log(`1. ${first.slice(0, 12)}  ${reviewed.assertions.overview.status.toUpperCase()}  ${git("log", "-1", "--format=%s")}`);
 
+  const task = "Change billing retries";
   const second = commitLimit(3);
+  const blocked = buildHandoff(root, task);
+  assert.equal(blocked.health.verdict, "blocked");
+  assert.equal(blocked.navigation.available, false);
+  assert.deepEqual(blocked.navigation.files, []);
+  assert.deepEqual(blocked.navigation.tests, []);
   const changed = getOverview(root).assertions.overview;
   assert.equal(changed.status, "stale");
   assert.equal(changed.settled, false);
@@ -93,7 +89,18 @@ test("A new commit can make a reviewed handoff stale", (t) => {
   console.log(`   Old review: ${changed.status.toUpperCase()}. ${changed.reason}`);
 
   syncRepository(root);
-  const pack = buildContextPack(root, "Change billing retries");
+  const handoff = buildHandoff(root, task);
+  assert.equal(handoff.health.indexed, true);
+  assert.equal(handoff.health.overview, "not current");
+  assert.deepEqual(handoff.navigation.files, [implementation]);
+  assert.deepEqual(handoff.navigation.tests, [check]);
+  const comparison = buildHandoff(root, "", { sinceReview: true });
+  assert.equal(comparison.comparison.status, "compared");
+  assert.equal(comparison.comparison.reviewedHead, first);
+  assert.equal(comparison.head, second);
+  assert.deepEqual(comparison.navigation.files, [implementation]);
+  assert.deepEqual(comparison.navigation.tests, [check]);
+  const pack = buildContextPack(root, task);
   assert.equal(pack.repository.synchronized, true);
   assert.equal(pack.repository.indexedHead, second);
   assert.equal(pack.claims.overview.status, "stale");
@@ -101,6 +108,8 @@ test("A new commit can make a reviewed handoff stale", (t) => {
   assert.equal(pack.safety.override, null);
   assert.match(pack.markdown, /STALE — HISTORICAL ONLY/);
   console.log(`3. After sync: index at ${second.slice(0, 12)}, old review still ${pack.claims.overview.status.toUpperCase()}.`);
+  console.log(`   Handoff: ${blocked.health.verdict.toUpperCase()} before sync. Index current, review still required after sync.`);
+  console.log(`   handoff --since-review found ${comparison.comparison.visibleCount} visible changes against ${first.slice(0, 12)}.`);
   console.log(`   Task: ${pack.task}. Inspect these paths before reviewing a replacement:`);
   const pointers = pack.markdown.split("\n").filter((line) => line.includes("Matching file paths (inventory only"));
   for (const file of [implementation, check]) {

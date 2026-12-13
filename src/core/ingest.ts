@@ -533,18 +533,21 @@ export function syncRepository(start = process.cwd()): SyncResult {
           commitEvidence.length > 0 ? commitEvidence : [repositoryEvidence.id],
           sensitiveItemsWithheld > 0,
           guidanceDependencies.watermark,
+          repositoryEvidence.id,
           "Review the updated project overview",
         );
         database.createProposal(proposal);
         appendProposalLedger(root, database, proposal);
         proposalsCreated.push(proposal.id);
       } else if (
-        !database.getEntity("narrative:project-overview") &&
+        (!approvedNarrative || approvedNarrative.status === "stale") &&
         !database
           .listProposals("pending")
           .some(
             (proposal) =>
-              proposal.kind === "context_update" && proposal.payload.observedGuidanceWatermark === guidanceDependencies.watermark,
+              proposal.kind === "context_update" &&
+              proposal.payload.observedGuidanceWatermark === guidanceDependencies.watermark &&
+              proposal.payload.observedRepositoryEvidenceId === repositoryEvidence.id,
           )
       ) {
         const proposal = createContextProposal(
@@ -553,7 +556,8 @@ export function syncRepository(start = process.cwd()): SyncResult {
           [repositoryEvidence.id],
           sensitiveItemsWithheld > 0,
           guidanceDependencies.watermark,
-          "Approve the initial project overview",
+          repositoryEvidence.id,
+          approvedNarrative ? "Review the updated project overview" : "Approve the initial project overview",
         );
         database.createProposal(proposal);
         appendProposalLedger(root, database, proposal);
@@ -682,6 +686,7 @@ function createContextProposal(
   evidenceIds: string[],
   redactionsPresent: boolean,
   observedGuidanceWatermark: string,
+  observedRepositoryEvidenceId: string,
   title = "Review newly observed project history",
 ): ProposalRecord {
   return {
@@ -693,6 +698,7 @@ function createContextProposal(
     payload: {
       proposedNarrative: sanitizeText(summary, 2_000).value,
       observedGuidanceWatermark,
+      observedRepositoryEvidenceId,
     },
     evidenceIds,
     riskFlags: ["requires-human-review", ...(redactionsPresent ? ["sensitive-content-withheld"] : [])],

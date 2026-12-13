@@ -6,6 +6,20 @@ Classification: working experimental alpha candidate; not a production or public
 
 This status is intentionally narrower than the product plan. The requirement-by-requirement assessment remains in [`FULL_SCOPE_AUDIT.md`](./FULL_SCOPE_AUDIT.md); source presence or a test definition does not complete a plan item.
 
+## Task handoffs in the working source
+
+`peek` gives a pre-initialization preview from stage-zero Git file names and working-tree metadata. It reads `.atlasignore` if present, skips untracked and filtered paths, and refuses an existing `.context-atlas` entry. Its schema-v1 JSON scope is `tracked-path-preview` with `health: null`. This bounded preview does not validate evidence or guarantee a consistent snapshot during concurrent edits. The regular `handoff` command performs those checks after setup.
+
+`health --brief` distinguishes the current index from a current review. `handoff <task>` adds a read-only task checklist in text, schema-v1 JSON or offline HTML. It reuses the bounded, policy-filtered file inventory inside a stable read. It exposes no new MCP tool, accepts no override and makes no review decision. File and test matches are navigation hints. The report can contain private task text, a Git commit ID and relative paths.
+
+For an exact visible relative path, both commands rank candidates in the opposite group. `navigation.focus` is `file`, `test` or `null`. With `--history`, `navigation.history` contains `limit`, `commitsScanned` and `coChanges` for displayed suggestions with a positive count. It is `null` when omitted or navigation is unavailable. Each count is the number of eligible local commits in the window where both exact names were added or modified. The window includes merges and roots but their diffs do not contribute. Git history lookups do not request messages, author names or patches. No new history data is persisted. Existing limits, review checks and path filters take priority.
+
+`handoff --since-review [task]` compares the commit recorded on a human-approved project overview with the current HEAD. The assertion retains the snapshot and the overview retains its assertion ID across stale revisions. Approval checks the synchronized repository evidence and guidance against the live checkout in the review transaction. The review workspace flags obsolete proposals. Reloading or syncing alone cannot approve them. A retained conflict group blocks health only while it has multiple pending members.
+
+The JSON `comparison` field is `null` for an ordinary handoff. Its status is `withheld` if health or sync blocks navigation, `no-review` before the first approval, `unrecorded` for an unverifiable review snapshot, or `unavailable` when the Git range cannot be compared. Only `compared` includes paths. `visibleCount` counts eligible changes before task filtering and ranking. `changes` includes only displayed paths, each with a net `committed` change (`added`, `modified` or `null`) and a `local` flag for present edits when the worktree fingerprint differs. The comparison omits deletions and uses current scan policy. It cannot reconstruct uncommitted content from an earlier review.
+
+The disposable demo, `tests/review-comparison.test.ts`, `tests/navigation.test.ts` and `tests/handoff.test.ts` cover synthetic workflows. They do not measure onboarding time, real-world relevance, accessibility across platforms or adoption.
+
 ## September branch consolidation
 
 The [2026-09-19 consolidation record](CONSOLIDATION_2026-09-19.md) tracks branch ancestry, compatibility resolutions, the materialized batched-history change, and its separate validation evidence. The [productization plan](PRODUCTIZATION_PLAN.md) and [real-world benchmark protocol](REAL_WORLD_BENCHMARK_PLAN.md) describe subsequent work; they are not completion claims. Results in the table below are retained historical evidence from the August audit, not fresh measurements of the consolidated source.
