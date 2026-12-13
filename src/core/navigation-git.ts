@@ -1,7 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { devNull } from "node:os";
 
 const MAX_INVENTORY_BYTES = 16 * 1024 * 1024;
 
@@ -11,7 +10,9 @@ export function navigationGit(root: string, args: string[], input?: string): str
     return execFileSync("git", ["--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", root, ...args], {
       env: {
         ...env,
-        GIT_CONFIG_GLOBAL: devNull,
+        // Git recognizes /dev/null on all platforms, including Git for Windows.
+        // Node's Windows device path is not a portable Git configuration path.
+        GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_NOSYSTEM: "1",
         GIT_ALLOW_PROTOCOL: "",
         GIT_NO_LAZY_FETCH: "1",

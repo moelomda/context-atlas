@@ -129,6 +129,30 @@ test("history is explicit, bounded and filtered by the current inventory in both
   assert.deepEqual(readFileSync(path.join(root, ".git/index")), index);
 });
 
+test("navigation isolates Git from invalid global configuration without mutating it", (t) => {
+  const root = fixture(t);
+  const home = fixture(t);
+  const config = path.join(home, ".gitconfig");
+  const invalid = "[not a valid config\n";
+  writeFileSync(config, invalid);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" };
+  const control = spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"], { env, windowsHide: true });
+  assert.ifError(control.error);
+  assert.notEqual(control.status, 0);
+  const result = spawnSync(process.execPath, [cli, "peek", file, "--history", "--repo", root, "--json"], {
+    env,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.navigation.files, [file]);
+  assert.equal(report.navigation.history.commitsScanned, 1);
+  assert.equal(readFileSync(config, "utf8"), invalid);
+  assert.ok(!result.stderr.includes(home));
+});
+
 test("history skips bulk changes, ignores filenames resembling Git records and honors the commit limit", (t) => {
   const root = fixture(t);
   const id = git(root, "rev-parse", "HEAD");
