@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { DEFAULT_MAX_FILES } from "./config.js";
 import { GROUP_LIMIT, navigationGroup, selectHandoffPaths } from "./navigation.js";
 import { localFile, navigationGit, readSharedChanges } from "./navigation-git.js";
@@ -60,9 +61,17 @@ export function selectStagedPaths(
   head = "HEAD",
   maxCommits?: number,
 ): Selection {
+  // Normalize only the checkout root (e.g. /var -> /private/var on macOS).
+  // Keep localFile's strict check for links anywhere below that boundary.
+  let physicalRoot: string;
+  try {
+    physicalRoot = realpathSync.native(root);
+  } catch {
+    throw new Error("Cannot resolve the working tree for staged suggestions.");
+  }
   const raw = stagedNames(root);
   const allowed = new Set(paths);
-  const visible = index.paths.filter((file) => allowed.has(file) && localFile(root, file));
+  const visible = index.paths.filter((file) => allowed.has(file) && localFile(physicalRoot, file));
   const inventory = new Set(visible);
   const changed = new Set(raw.split("\0").filter((file) => inventory.has(file)));
   const stagedTests = new Set([...changed].filter((file) => navigationGroup(file) === "tests"));

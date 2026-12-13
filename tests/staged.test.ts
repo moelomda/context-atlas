@@ -198,6 +198,27 @@ test("a synchronized staged handoff shows suggestions in all formats and leaves 
   );
 });
 
+test("staged handoffs resolve a checkout alias while still refusing links inside it", (t) => {
+  const root = fixture(t);
+  const alias = path.join(fixture(t), "linked checkout");
+  symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir");
+  stage(root, "implementation and test", file, billing);
+  initializeConfig(root, "Fixture Shop");
+  syncRepository(root);
+  const direct = buildHandoff(root, "", { staged: true });
+  const linked = buildHandoff(alias, "", { staged: true });
+  assert.deepEqual(linked.navigation.files, [file]);
+  assert.deepEqual(linked.navigation.tests, [billing]);
+  assert.deepEqual(linked.navigation, direct.navigation);
+  const index = readIndex(alias);
+  const target = path.join(root, "tests");
+  const outside = fixture(t);
+  write(outside, "billing.test.ts", "outside the repository");
+  rmSync(target, { recursive: true });
+  symlinkSync(outside, target, process.platform === "win32" ? "junction" : "dir");
+  assert.deepEqual(selectStagedPaths(alias, index, [file, billing], false).tests, []);
+});
+
 test("staged flags cannot silently replace a task or comparison scope", (t) => {
   const root = fixture(t);
   assert.match(run(root, ["peek", "--staged", "billing"], 1), /exactly 0 positional/);
